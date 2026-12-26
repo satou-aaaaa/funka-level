@@ -74,6 +74,13 @@ const KEIHO = { 1: "噴火予報", 2: "噴火警報（火口周辺）", 3: "噴�
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-13 に作ったもの）
   const P0 = G.make(G.dailyTags("2026-11-13")[0]);
   check("第1回（2026-11-13）の1問目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}` === PIN, `${P0.kind}:${P0.v}`);
+  // 「とは限らない」は正解にしか入っていなかった（100%・言葉だけで当たる。2026-12-26）。2026-12-28 の日と練習から、まちがいにも入れる。過去の日は変えない
+  {
+    const cue = (tags) => { let n = 0, y = 0; for (const t of tags) { const P = G.make(t); for (const o of P.opts) if (o.includes("とは限らない")) { n++; if (o === P.ans) y++; } } return { n, y }; };
+    const dayTags = (from, days) => { const out = []; for (let i = 0; i < days; i++) { const d = new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10); out.push(...G.dailyTags(d), ...G.hardTags(d)); } return out; };
+    const old = cue(dayTags("2026-11-13", 45).filter((t) => t.startsWith("jun|"))), nw = cue([...dayTags(G.CUE_FROM, 120), ...Array.from({ length: 300 }, (_, i) => `jun|p${i}`)]);
+    check("「とは限らない」を含む選び肢の正解の割合：過去の日は今までのまま・2026-12-28 から練習も含めでたらめ（25%）に近づく（でたらめ＋30ポイント以内）", old.n > 0 && old.y === old.n && nw.n >= 30 && nw.y / nw.n <= 0.25 + 0.3, `過去 ${old.y}/${old.n}・これから ${nw.y}/${nw.n}`);
+  }
 }
 
 // ---- 2. ファイルの中身 ----
