@@ -30,14 +30,19 @@
   const ri = (R, a, b) => a + Math.floor(R() * (b - a + 1));
   // part:ri:end
   const pick = (R, arr) => arr[Math.floor(R() * arr.length)];
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // 2026-12-28 の日と練習から、まちがいの選び肢にも「とは限らない」を入れる（正解の選び肢の100%に入っていて、言葉だけで当たった）。過去の日の問題は変えない
+  const CUE_FROM = "2026-12-28";
   const pickN = (R, arr, n) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
   const shuffle = (R, arr) => pickN(R, arr, arr.length);
 
   // 場面の問題：場面 sit から1つ、正しい答え good から1つ、まちがい bad から3つ
-  function act(sit, good, bad) {
-    return (R) => {
-      const m = pick(R, MTS), si = ri(R, 0, sit.length - 1), gi = ri(R, 0, good.length - 1);
-      return { type: "act", media: "こんなとき", prod: m, q: sit[si](m), opts: shuffle(R, [good[gi](m), ...pickN(R, bad, 3).map((f) => f(m))]), ans: good[gi](m), v: `${MTS.indexOf(m)}:${si}:${gi}` };
+  function act(sit, good, bad, badFresh) {
+    return (R, fresh) => {
+      const m = pick(R, MTS), si = ri(R, 0, sit.length - 1), gi = ri(R, 0, good.length - 1), pool = fresh && badFresh ? [...bad, ...badFresh] : bad;
+      return { type: "act", media: "こんなとき", prod: m, q: sit[si](m), opts: shuffle(R, [good[gi](m), ...pickN(R, pool, 3).map((f) => f(m))]), ans: good[gi](m), v: `${MTS.indexOf(m)}:${si}:${gi}` };
     };
   }
   // レベルで答えが変わる問題：levels から1つ選び、q(レベル, 山) を出し、答えは ans(レベル)、まちがいは others(レベル) から3つ。2段目の分け方はレベルで決まる
@@ -101,7 +106,9 @@
       why: "火山の状況によっては、異常が観測されずに噴火することもあり、レベルは段階を追って順番どおりに上がるとは限りません（下がるときも同じです）。",
       make: act([(m) => `${m}は今、噴火警戒レベル1。レベルが上がるときは？`, (m) => `${m}はレベル1。友だちが「1つずつ上がるから、まだ大丈夫」と言う。正しいのは？`],
         [() => "段階を飛ばして上がることもある", () => "1つずつ上がるとは限らない"],
-        [() => "かならず1つずつ、2→3→4と上がる", () => "レベル1の山は噴火しない", () => "下がるときだけ、段階を飛ばすことがある", () => "上がる前には、かならず前の日に知らせがある"]) },
+        [() => "かならず1つずつ、2→3→4と上がる", () => "レベル1の山は噴火しない", () => "下がるときだけ、段階を飛ばすことがある", () => "上がる前には、かならず前の日に知らせがある"],
+        // 2026-12-28 から、まちがいにも「とは限らない」を入れる（正解の「1つずつ上がるとは限らない」だけが言い回しで当たらないように）
+        [() => "1つずつ上がるとは限らないが、下がるときはかならず1つずつ下がる", () => "上がるとは限らないので、レベル1の山は噴火しない", () => "前ぶれがあるとは限らないが、レベル2を飛ばして上がることはない", () => "レベル1の山でも噴火するとは限らないので、情報は見なくてよい"]) },
     { id: "dosha", lv: 2, name: "雨の日の土石流", src: ["lv"],
       look: "噴火警報の「外」にある危険もあります。",
       why: "降雨時の土石流など、噴火警報の対象外の現象にも注意が必要です。そのときは大雨の情報など、ほかの情報にも気をつけます。",
@@ -155,7 +162,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = BY[kind];
     if (!k) return null;
-    const p = k.make(rng(seedOf(tag)));
+    const p = k.make(rng(seedOf(tag)), freshTag(tag, CUE_FROM));
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, why: k.why, src: k.src.map((s) => SRC[s]), ...p, grp: p.grp || GRP[kind] || null };
   }
   // 同じ問題かを見分ける鍵（種類・山・場面・選び肢の組）
@@ -180,6 +187,6 @@
     return h.map((id, i) => `${id}|${date}:h${i}`);
   }
 
-  const FUNKA = { KINDS, BY, GROUPS, GRP, LV, SRC, MTS, KW, KEIHO, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };
+  const FUNKA = { CUE_FROM, KINDS, BY, GROUPS, GRP, LV, SRC, MTS, KW, KEIHO, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };
   if (typeof module !== "undefined" && module.exports) module.exports = FUNKA; else root.FUNKA = FUNKA;
 })(typeof self !== "undefined" ? self : this);
